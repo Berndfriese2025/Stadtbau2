@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#202629">
+<title>Stadtwürfel</title>
+<style>
+:root{
+  --bg:#202629;--panel:#2b3337;--panel2:#354045;--text:#f4f0e8;--muted:#afa89d;
+  --gold:#d6a34b;--green:#89a977;--red:#a95d55;--tile:#f4f0e7;--ink:#17191a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{width:min(100%,580px);margin:auto;padding:12px 11px 25px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{margin:0;font-size:1.35rem}
+.turnBox{background:var(--panel);border-radius:13px;padding:7px 12px;text-align:right}
+.turnBox small{display:block;color:var(--muted);font-size:.61rem}.turnBox b{font-size:.95rem}
+.scoreboard{display:flex;gap:6px;overflow-x:auto;padding:8px 0 9px}
+.playerCard{min-width:94px;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:7px 9px}
+.playerCard.active{border-color:var(--gold)}
+.playerCard .pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.7rem}
+.playerCard .ps{font-size:1.15rem;font-weight:800}.playerCard .kn{font-size:.65rem;color:#d9c9a9}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:9px}
+.stat{background:var(--panel);border-radius:10px;padding:7px;text-align:center}
+.stat small{display:block;color:var(--muted);font-size:.62rem}.stat b{font-size:.9rem}
+.panel{background:var(--panel);border-radius:16px;padding:11px;margin-bottom:9px}
+.label{font-size:.75rem;color:var(--muted);margin-bottom:8px}
+.dice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.die{height:78px;border-radius:12px;background:var(--tile);position:relative;overflow:hidden;border:3px solid transparent;color:#222}
+.die.selected{border-color:var(--gold)}
+.die.kept{border-color:var(--green)}
+.die.used{opacity:.22}.die.cat{opacity:.30;background:#c8c5be}
+.face{width:100%;height:100%;display:block}
+.sym{height:100%;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+.nm{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:.58rem;color:#575149}
+.msg{margin-top:8px;background:var(--panel2);border-radius:11px;padding:9px 10px;font-size:.84rem;line-height:1.35;min-height:45px}
+.board{height:340px;background:#242b2e;border-radius:14px;position:relative;overflow:hidden;
+ background-image:radial-gradient(#4a5357 1px,transparent 1px);background-size:18px 18px}
+.placed{position:absolute;width:66px;height:66px;background:var(--tile);border-radius:0;overflow:hidden;box-shadow:none}.placed .face{display:block}
+.preview{outline:3px solid var(--gold)}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7d868a;font-size:.82rem;text-align:center;padding:30px}
+.rot{display:none;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}.rot.show{display:grid}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+button{border:0;border-radius:13px;min-height:47px;padding:8px;font-weight:750;font-size:.9rem}
+button:disabled{opacity:.34}.primary{background:var(--gold);color:#21180b}.secondary{background:#3b454a;color:var(--text)}
+.danger{background:#57413f;color:#f5e8e5}.bonus{background:#667b59;color:#fff}
+.hint{margin-top:8px;text-align:center;color:var(--muted);font-size:.72rem;line-height:1.4}
+.setup{position:fixed;inset:0;background:#1d2326;z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.setupCard{width:min(100%,440px);background:var(--panel);border-radius:18px;padding:18px}
+.setupCard h2{margin:0 0 7px}.setupCard p{color:var(--muted);font-size:.84rem;line-height:1.4}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:13px 0}
+.countBtn{background:#3b454a;color:#fff}.countBtn.on{background:var(--gold);color:#21180b}
+.names{display:grid;gap:7px;margin-bottom:12px}
+.names input{width:100%;border:0;border-radius:11px;background:#20272a;color:#fff;padding:11px;font-size:.95rem}
+.setupCard .start{width:100%}
+@media(max-width:390px){.placed{width:60px;height:60px}.board{height:315px}.die{height:72px}}
+
+/* Mobile-first final layout: keep dice and board in the same visual workspace. */
+@media(max-width:600px){
+ .app{padding:8px 8px 92px}
+ .top{position:sticky;top:0;z-index:20;background:var(--bg);padding:4px 0 5px}
+ h1{font-size:1.18rem}
+ .turnBox{padding:5px 9px;border-radius:10px}.turnBox b{font-size:.84rem}
+ .scoreboard{padding:4px 0 5px;gap:4px}
+ .playerCard{min-width:72px;padding:4px 6px;border-radius:9px}.playerCard .pn{font-size:.62rem}.playerCard .ps{font-size:.95rem}.playerCard .kn{font-size:.55rem}
+ .stats{gap:4px;margin-bottom:5px}.stat{padding:4px;border-radius:8px}.stat small{font-size:.54rem}.stat b{font-size:.78rem}
+ .panel{padding:8px;margin-bottom:6px;border-radius:12px}.label{font-size:.67rem;margin-bottom:5px}
+ .dice{grid-template-columns:repeat(5,1fr);gap:5px}
+ .die{height:58px;border-radius:9px;border-width:2px}.sym{font-size:1.25rem}.nm{font-size:.48rem}
+ .msg{margin-top:5px;min-height:0;padding:6px 8px;font-size:.72rem}
+ .board{height:min(44vh,330px);min-height:270px}
+ .placed{width:56px;height:56px}
+ .rot{gap:5px;margin-top:6px}.rot button{font-size:.76rem;min-height:42px;padding:6px}
+ .actions{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0 auto;padding:7px 8px max(7px,env(safe-area-inset-bottom));width:min(100%,580px);background:rgba(32,38,41,.97);grid-template-columns:1fr 1fr 1fr;gap:5px;border-top:1px solid #3a4448}
+ .actions button{min-height:46px;font-size:.76rem;border-radius:10px;padding:6px}
+ #newBtn{display:none}
+ .hint{font-size:.64rem;margin-top:6px}
+}
+@media(max-width:390px){.placed{width:56px;height:56px}.board{height:min(43vh,315px)}.die{height:56px}}
+</style>
+</head>
+<body>
+<div id="setup" class="setup">
+ <div class="setupCard">
+  <h2>Neues Spiel</h2>
+  <p>Spielmodus für 1 bis 5 Spieler. Jeder spielt seinen Zug mit den verfügbaren Würfeln; Punkte und zurückbehaltene Ritter werden getrennt geführt.</p>
+  <div class="counts" style="grid-template-columns:repeat(5,1fr)">
+   <button class="countBtn" data-n="1">1</button><button class="countBtn on" data-n="2">2</button>
+   <button class="countBtn" data-n="3">3</button>
+   <button class="countBtn" data-n="4">4</button>
+   <button class="countBtn" data-n="5">5</button>
+  </div>
+  <div id="names" class="names"></div>
+  <button id="startBtn" class="primary start">Spiel starten</button>
+ </div>
+</div>
+
+<div class="app">
+ <div class="top"><h1>Stadtwürfel</h1><button id="topNewBtn" class="secondary" style="min-height:34px;padding:4px 8px;font-size:.68rem">Neu</button><div class="turnBox"><small>AM ZUG</small><b id="turnName">–</b></div></div>
+ <div id="scoreboard" class="scoreboard"></div>
+ <div class="stats">
+  <div class="stat"><small>RUNDE</small><b id="round">1</b></div>
+  <div class="stat"><small>WURF</small><b id="roll">0 / 3</b></div>
+  <div class="stat"><small>GRÖSSTE STADT</small><b id="citySize">0</b></div>
+ </div>
+
+ <section class="panel">
+  <div class="label">Würfel</div>
+  <div id="dice" class="dice"></div>
+  <div id="msg" class="msg">Spiel starten.</div>
+ </section>
+
+ <section class="panel">
+  <div class="label">Baufläche</div>
+  <div id="board" class="board"></div>
+  <div id="rot" class="rot">
+   <button id="left" class="secondary">↶ Drehen</button>
+   <button id="put" class="primary">Position bestätigen</button>
+   <button id="right" class="secondary">Drehen ↷</button>
+   <button id="backToDice" class="secondary" style="grid-column:1/-1;display:none">↩ Zurück zu den freien Würfeln</button>
+  </div>
+  <div class="actions">
+   <button id="rollBtn" class="primary">🎲 Würfeln</button>
+   <button id="scoreBtn" class="secondary" disabled>Werten</button>
+   <button id="bonusBtn" class="bonus" disabled>Ritter nutzen</button>
+   <button id="cancel" class="secondary" disabled>Auswahl lösen</button>
+   <button id="newBtn" class="danger" style="grid-column:1/-1">Neues Spiel</button>
+  </div>
+  <div class="hint">Innerhalb eines Wurfs sind gelegte Stadtwürfel zunächst provisorisch: Du kannst sie erneut antippen, drehen, verschieben oder zurück zu den freien Würfeln geben. Erst mit „Noch einmal“ wird die aktuelle Anordnung fest.</div>
+ </section>
+</div>
+
+<script>
+const DIR=['N','E','S','W'];
+const OPP={N:'S',E:'W',S:'N',W:'E'};
+const XY={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]};
+const PTS={3:1,4:3,5:6,6:10,7:15,8:21,9:28};
+
+/*
+ Die vier ORIGINALEN Stadt-Topologien aus den fotografierten Würfeln:
+
+ corner:
+ zwei benachbarte schwarze Kanten, innerhalb des Würfels verbunden.
+
+ three:
+ drei schwarze Kanten, alle innerhalb des Würfels verbunden.
+
+ adjacentSeparate:
+ zwei benachbarte schwarze Kanten, innerhalb des Würfels NICHT verbunden.
+
+ oppositeSeparate:
+ zwei gegenüberliegende schwarze Kanten, innerhalb des Würfels NICHT verbunden.
+
+ ports = schwarze Kanten in Grundausrichtung N,E,S,W
+ groups = welche Ports zum selben Stadtsegment gehören.
+*/
+const CITY_TYPES=[
+ // Grundausrichtung entspricht EXAKT der SVG-Zeichnung:
+ // corner: oben + links schwarz
+ {k:'city',a:'corner',ports:[1,0,0,1],groups:[[0,3]]},
+
+ // three: oben weiß; rechts + unten + links schwarz
+ {k:'city',a:'three',ports:[0,1,1,1],groups:[[1,2,3]]},
+
+ // zwei getrennte schwarze Segmente: oben + links
+ {k:'city',a:'adjsep',ports:[1,0,0,1],groups:[[0],[3]]},
+
+ // zwei getrennte schwarze Segmente: oben + unten
+ {k:'city',a:'oppsep',ports:[1,0,1,0],groups:[[0],[2]]}
+];
+const FACE_POOL=[
+ ...CITY_TYPES,
+ {k:'knight'},
+ {k:'catapult'}
+];
+
+let playerCount=2;
+let S=null;
+let candidate=null;
+const $=id=>document.getElementById(id);
+const tileSize=()=>innerWidth<=600?56:66;
+
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function rotateIndex(i,r){return (i+r)%4}
+function rotatePorts(p,r){let out=[0,0,0,0];for(let i=0;i<4;i++)out[rotateIndex(i,r)]=p[i];return out}
+function rotateGroups(gs,r){return gs.map(g=>g.map(i=>rotateIndex(i,r)))}
+
+function createNames(){
+ const box=$('names');box.innerHTML='';
+ for(let i=0;i<playerCount;i++){
+   const inp=document.createElement('input');inp.value=`Spieler ${i+1}`;inp.maxLength=18;box.appendChild(inp);
+ }
+}
+document.querySelectorAll('.countBtn').forEach(b=>b.onclick=()=>{
+ playerCount=+b.dataset.n;
+ document.querySelectorAll('.countBtn').forEach(x=>x.classList.toggle('on',x===b));
+ createNames();
+});
+createNames();
+
+$('startBtn').onclick=()=>{
+ const names=[...document.querySelectorAll('#names input')].map((x,i)=>x.value.trim()||`Spieler ${i+1}`);
+ S={players:names.map(n=>({name:n,score:0,heldKnight:false})),active:0,round:1,roll:0,doubleNow:false,
+    dice:[],placed:[],selected:null,over:false};
+ $('setup').style.display='none';
+ startTurn();
+};
+
+function startTurn(){
+ const p=S.players[S.active];
+
+ // Originalregel: Der vor dem Spieler liegende Ritter wird zu Beginn
+ // seines nächsten Zuges wieder zu den Würfeln hinzugenommen.
+ S.doubleNow=p.heldKnight;
+ if(p.heldKnight)p.heldKnight=false;
+
+ // Nur Ritter, die noch vor ANDEREN Spielern liegen, fehlen im Vorrat.
+ const heldByOthers=S.players.reduce((n,x,i)=>n+(i!==S.active && x.heldKnight?1:0),0);
+ const count=9-heldByOthers;
+
+ S.roll=0;S.selected=null;S.placed=[];candidate=null;
+ S.dice=Array.from({length:count},(_,i)=>({id:i,face:null,state:'free'}));
+ render();
+ say(S.doubleNow
+   ?`${p.name} nimmt den zurückbehaltenen Ritter wieder zu den Würfeln. Die Wertung dieses Zuges zählt doppelt.`
+   :`${p.name} beginnt den Zug mit ${count} Würfeln.`);
+}
+
+function randomFace(){
+ const f=clone(FACE_POOL[Math.floor(Math.random()*6)]);
+ if(f.k==='city') f.rollRot=Math.floor(Math.random()*4);
+ return f;
+}
+
+function doRoll(){
+ if(S.over||S.roll>=3)return;
+ const free=S.dice.filter(d=>d.state==='free');
+ if(!free.length)return;
+ if(S.roll>0){
+   // Mit dem nächsten Würfeln werden alle bisher nur provisorisch
+   // gelegten Stadtwürfel dieses Wurfs endgültig fest.
+   S.placed.forEach(p=>{
+     if(p.rollPlaced===S.roll)p.rollPlaced=-1;
+   });
+ }
+ S.roll++;
+ free.forEach(d=>{
+   d.face=randomFace();
+   if(d.face.k==='catapult')d.state='cat';
+ });
+ S.selected=null;candidate=null;
+ render();stateMsg();
+
+ if(S.dice.length===9 && S.dice.every(d=>d.face?.k==='catapult')){
+   S.over=true;
+   say(`${S.players[S.active].name} hat neun Katapulte gewürfelt und gewinnt sofort.`);
+   render();
+ }
+}
+
+function dieTap(id){
+ const d=S.dice.find(x=>x.id===id);
+ if(!d||!S.roll||S.over)return;
+
+ if(d.face?.k==='knight' && (d.state==='free'||d.state==='kept')){
+   d.state=d.state==='kept'?'free':'kept';
+   S.selected=null;candidate=null;render();stateMsg();return;
+ }
+
+ if(d.face?.k==='city' && d.state==='free'){
+   S.selected=S.selected===id?null:id;candidate=null;render();
+   say(S.selected===null?'Auswahl gelöst.':'Stadtwürfel gewählt. Tippe auf die gewünschte Stelle neben deiner Stadt.');
+ }
+}
+
+function boardMap(ignoreDieId=null){
+ let m=new Map;
+ S.placed.forEach(p=>{if(p.dieId!==ignoreDieId)m.set(`${p.x},${p.y}`,p)});
+ return m;
+}
+
+function placementOK(x,y,ports){
+ const m=boardMap(candidate?.movingDieId ?? null);
+ if(m.has(`${x},${y}`))return false;
+ if(!S.placed.length)return true;
+ let touching=0;
+ for(let i=0;i<4;i++){
+   const d=DIR[i],[dx,dy]=XY[d],nb=m.get(`${x+dx},${y+dy}`);
+   if(!nb)continue;
+   touching++;
+   const j=DIR.indexOf(OPP[d]);
+   if(ports[i]!==nb.ports[j])return false;
+ }
+ return touching>0;
+}
+
+function boardTap(ev){
+ const r=$('board').getBoundingClientRect(),z=tileSize();
+
+ // Kamera bestimmen, damit wir die angetippte logische Position kennen.
+ const vt=S.placed.map(p=>({x:p.x,y:p.y}));
+ let cx=0,cy=0;
+ if(vt.length){
+   const minX=Math.min(...vt.map(p=>p.x)),maxX=Math.max(...vt.map(p=>p.x));
+   const minY=Math.min(...vt.map(p=>p.y)),maxY=Math.max(...vt.map(p=>p.y));
+   cx=(minX+maxX)/2;cy=(minY+maxY)/2;
+ }
+ const tappedX=Math.round((ev.clientX-r.left-r.width/2)/z+cx);
+ const tappedY=Math.round((ev.clientY-r.top-r.height/2)/z+cy);
+
+ if(S.selected===null)return;
+
+ const die=S.dice.find(d=>d.id===S.selected);
+ if(!die)return;
+ const x=tappedX;
+ const y=tappedY;
+ const startRot=(candidate?.movingDieId===die.id)?candidate.rot:(die.face.rollRot||0);
+ const movingDieId=(candidate?.movingDieId===die.id)?die.id:null;
+ candidate={
+   x,y,rot:startRot,a:die.face.a,
+   ports:rotatePorts(die.face.ports,startRot),
+   groups:rotateGroups(die.face.groups,startRot),
+   movingDieId
+ };
+ render();
+ say(placementOK(x,y,candidate.ports)?'Position möglich. Du kannst bestätigen oder drehen.':'Diese Lage passt in dieser Drehung nicht. Drehe den Würfel oder wähle eine andere Position.');
+}
+
+function turnCandidate(delta){
+ if(!candidate||S.selected===null)return;
+ candidate.rot=(candidate.rot+delta+4)%4;
+ const die=S.dice.find(d=>d.id===S.selected);
+ candidate.ports=rotatePorts(die.face.ports,candidate.rot);
+ candidate.groups=rotateGroups(die.face.groups,candidate.rot);
+ render();
+ say(placementOK(candidate.x,candidate.y,candidate.ports)?'Diese Drehung passt.':'Diese Drehung passt nicht.');
+}
+
+function putCandidate(){
+ if(!candidate||S.selected===null||!placementOK(candidate.x,candidate.y,candidate.ports)){
+   say('Diese Position passt nicht zur vorhandenen Stadt.');return;
+ }
+ const die=S.dice.find(d=>d.id===S.selected);
+
+ if(candidate.movingDieId!=null){
+   const idx=S.placed.findIndex(p=>p.dieId===candidate.movingDieId && p.rollPlaced===S.roll);
+   if(idx<0){
+     say('Dieser Würfel kann nicht mehr verändert werden.');
+     return;
+   }
+   S.placed[idx]={
+     dieId:die.id,x:candidate.x,y:candidate.y,a:candidate.a,rot:candidate.rot,
+     ports:candidate.ports.slice(),groups:clone(candidate.groups),
+     rollPlaced:S.roll
+   };
+ }else{
+   S.placed.push({
+     dieId:die.id,x:candidate.x,y:candidate.y,a:candidate.a,rot:candidate.rot,
+     ports:candidate.ports.slice(),groups:clone(candidate.groups),
+     rollPlaced:S.roll
+   });
+ }
+
+ die.state='built';S.selected=null;candidate=null;render();stateMsg();
+}
+
+/* Stadtgraph:
+   Ein Knoten ist jeweils EIN schwarzes Stadtsegment innerhalb eines Würfels.
+   Bei "adjsep" und "oppsep" gibt es deshalb zwei Knoten auf demselben Würfel.
+*/
+function cityComponents(){
+ const m=boardMap(candidate?.movingDieId ?? null);
+ const nodes=new Map();
+
+ for(const p of S.placed){
+   p.groups.forEach((group,gi)=>{
+     const key=`${p.x},${p.y},${gi}`;
+     nodes.set(key,{key,p,gi,ports:new Set(group),links:new Set(),open:false});
+   });
+ }
+
+ function nodeForPort(p,port){
+   for(let gi=0;gi<p.groups.length;gi++)if(p.groups[gi].includes(port))return nodes.get(`${p.x},${p.y},${gi}`);
+   return null;
+ }
+
+ for(const node of nodes.values()){
+   for(const port of node.ports){
+     const d=DIR[port],[dx,dy]=XY[d],nb=m.get(`${node.p.x+dx},${node.p.y+dy}`);
+     if(!nb){node.open=true;continue}
+     const opp=DIR.indexOf(OPP[d]);
+     if(!nb.ports[opp]){node.open=true;continue}
+     const other=nodeForPort(nb,opp);
+     if(!other){node.open=true;continue}
+     node.links.add(other.key);other.links.add(node.key);
+   }
+ }
+
+ const seen=new Set(),out=[];
+ for(const n of nodes.values()){
+   if(seen.has(n.key))continue;
+   let stack=[n.key],members=[],dice=new Set(),open=false;
+   while(stack.length){
+     const k=stack.pop();if(seen.has(k))continue;
+     seen.add(k);const x=nodes.get(k);members.push(x);dice.add(x.p.dieId);open ||= x.open;
+     x.links.forEach(y=>{if(!seen.has(y))stack.push(y)});
+   }
+   out.push({members,dice,closed:!open});
+ }
+ return out;
+}
+
+function largestClosed(){
+ const cs=cityComponents().filter(c=>c.closed);
+ return cs.length?Math.max(...cs.map(c=>c.dice.size)):0;
+}
+
+function keptKnights(){return S.dice.filter(d=>d.state==='kept'&&d.face?.k==='knight').length}
+
+function scoreTurn(){
+ if(!S.roll||S.over)return;
+ const size=largestClosed();
+ let pts=PTS[size]||0;
+ if(S.doubleNow)pts*=2;
+ const p=S.players[S.active];
+ p.score+=pts;
+ if(p.score>=42){
+   S.over=true;render();say(`${p.name} erreicht ${p.score} Punkte und gewinnt.`);return;
+ }
+ const text=size?`${p.name}: geschlossene Stadt aus ${size} Würfeln = ${pts} Punkte.`:`${p.name}: keine geschlossene Stadt = 0 Punkte.`;
+ nextPlayer(text);
+}
+
+function useKnight(){
+ if(keptKnights()<3||S.over)return;
+ const p=S.players[S.active];
+ p.heldKnight=true;
+ nextPlayer(`${p.name} behält einen Ritter. Dieser Zug bringt 0 Punkte; der nächste eigene Zug zählt doppelt.`);
+}
+
+function nextPlayer(text){
+ S.doubleNow=false;
+ S.active=(S.active+1)%S.players.length;
+ if(S.active===0)S.round++;
+ startTurn();
+ say(text+' '+S.players[S.active].name+' ist am Zug.');
+}
+
+function svg(face,rot=0){
+ if(face.k==='knight')return `<div class="sym">♟</div><div class="nm">Ritter</div>`;
+ if(face.k==='catapult')return `<div class="sym">⚒</div><div class="nm">Katapult</div>`;
+
+ /*
+   Alle schwarzen Flächen enden jetzt exakt auf x/y = 0 bzw. 100.
+   Wo eine Stadtfläche eine Ecke belegt, läuft sie exakt BIS in diese Ecke.
+   Wo sie eine Kante nur mittig berührt, endet sie exakt an der Außenkante.
+   Keine Rundung ragt über das 100x100-Feld hinaus.
+ */
+ let paths='';
+
+ if(face.a==='corner'){
+   // Schwarz oben + links, inklusive der gemeinsamen Ecke (0,0).
+   paths=`
+    <path d="M0 0 H100 V28
+             C79 28 62 35 48 48
+             C35 62 28 79 28 100
+             H0 Z"/>`;
+ }
+
+ if(face.a==='three'){
+   // Schwarz links + unten + rechts. Oben bleibt die mittige weiße Öffnung.
+   // Die beiden oberen Ecken sind exakt schwarz ausgefüllt.
+   paths=`
+    <path d="M0 0 H18
+             C20 18 28 33 39 42
+             C45 47 55 47 61 42
+             C72 33 80 18 82 0
+             H100 V100 H0 Z"/>`;
+ }
+
+ if(face.a==='adjsep'){
+   // Zwei getrennte schwarze Segmente: oben und links.
+   // Jedes Segment endet exakt an der jeweiligen Außenkante.
+   paths=`
+    <path d="M18 0 H82
+             C80 11 74 20 65 27
+             C56 34 44 34 35 27
+             C26 20 20 11 18 0 Z"/>
+    <path d="M0 18
+             C11 20 20 26 27 35
+             C34 44 34 56 27 65
+             C20 74 11 80 0 82 Z"/>`;
+ }
+
+ if(face.a==='oppsep'){
+   // Zwei getrennte schwarze Segmente: oben und unten.
+   paths=`
+    <path d="M18 0 H82
+             C80 11 74 20 65 27
+             C56 34 44 34 35 27
+             C26 20 20 11 18 0 Z"/>
+    <path d="M18 100 H82
+             C80 89 74 80 65 73
+             C56 66 44 66 35 73
+             C26 80 20 89 18 100 Z"/>`;
+ }
+
+ return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+   <rect width="100" height="100" fill="#f4f0e7"/>
+   <g transform="rotate(${rot*90} 50 50)" fill="#17191a">${paths}</g>
+ </svg>`;
+}
+function pickupProvisional(dieId){
+ if(S.over || candidate)return;
+ const p=S.placed.find(x=>x.dieId===dieId);
+ const die=S.dice.find(d=>d.id===dieId);
+ if(!p || !die)return;
+
+ if(p.rollPlaced!==S.roll){
+   say('Dieser Stadtwürfel wurde bereits durch einen weiteren Wurf festgelegt und kann nicht mehr verändert werden.');
+   return;
+ }
+
+ S.selected=dieId;
+ candidate={
+   x:p.x,y:p.y,rot:p.rot,a:p.a,
+   ports:p.ports.slice(),groups:clone(p.groups),
+   movingDieId:dieId
+ };
+ render();
+ say('Provisorisch gelegter Würfel aufgenommen. Du kannst ihn drehen, verschieben oder zurück zu den freien Würfeln geben.');
+}
+
+function returnToDice(){
+ if(!candidate || candidate.movingDieId==null)return;
+ const dieId=candidate.movingDieId;
+ const idx=S.placed.findIndex(p=>p.dieId===dieId && p.rollPlaced===S.roll);
+ if(idx<0)return;
+
+ S.placed.splice(idx,1);
+ const die=S.dice.find(d=>d.id===dieId);
+ if(die)die.state='free';
+
+ S.selected=null;
+ candidate=null;
+ render();
+ stateMsg();
+ say('Der Stadtwürfel ist wieder frei und wird beim nächsten Würfeln erneut gewürfelt.');
+}
+
+function render(){
+ if(!S)return;
+ $('turnName').textContent=S.players[S.active].name;
+ $('round').textContent=S.round;
+ $('roll').textContent=`${S.roll} / 3`;
+ $('citySize').textContent=largestClosed();
+
+ const sb=$('scoreboard');sb.innerHTML='';
+ S.players.forEach((p,i)=>{
+   const e=document.createElement('div');e.className='playerCard'+(i===S.active?' active':'');
+   e.innerHTML=`<div class="pn">${p.name}</div><div class="ps">${p.score}</div><div class="kn">${p.heldKnight?'♟ Ritter wartet':'&nbsp;'}</div>`;
+   sb.appendChild(e);
+ });
+
+ const dice=$('dice');dice.innerHTML='';
+ S.dice.forEach(d=>{
+   const e=document.createElement('div');
+   e.className='die'+(S.selected===d.id?' selected':'')+(d.state==='kept'?' kept':'')+(d.state==='built'?' used':'')+(d.state==='cat'?' cat':'');
+   e.innerHTML=d.face?svg(d.face,d.face.rollRot||0):'<div class="sym">?</div>';
+   e.onclick=()=>dieTap(d.id);dice.appendChild(e);
+ });
+
+ const board=$('board');board.innerHTML='';
+ if(!S.placed.length&&!candidate){
+   const h=document.createElement('div');h.className='empty';h.textContent='Stadtwürfel auswählen und hier ablegen';board.appendChild(h);
+ }
+ const w=board.clientWidth||520,h=board.clientHeight||340,z=tileSize();
+ const vt=S.placed.map(p=>({x:p.x,y:p.y}));
+ let cx=0,cy=0;
+ if(vt.length){const minX=Math.min(...vt.map(p=>p.x)),maxX=Math.max(...vt.map(p=>p.x)),minY=Math.min(...vt.map(p=>p.y)),maxY=Math.max(...vt.map(p=>p.y));cx=(minX+maxX)/2;cy=(minY+maxY)/2;}
+ const px=x=>w/2+(x-cx)*z-z/2,py=y=>h/2+(y-cy)*z-z/2;
+ S.placed.forEach(p=>{
+   if(candidate?.movingDieId===p.dieId)return;
+
+   const e=document.createElement('div');
+   e.className='placed';
+   e.style.left=px(p.x)+'px';
+   e.style.top=py(p.y)+'px';
+   e.innerHTML=svg({k:'city',a:p.a},p.rot);
+
+   if(p.rollPlaced===S.roll){
+     e.style.outline='2px solid rgba(214,163,75,.42)';
+     e.style.cursor='pointer';
+     e.title='Bis zum nächsten Würfeln noch veränderbar';
+     e.addEventListener('click',ev=>{
+       ev.stopPropagation();
+       pickupProvisional(p.dieId);
+     });
+   }
+
+   board.appendChild(e);
+ });
+ if(candidate){
+   const e=document.createElement('div');e.className='placed preview';e.style.left=px(candidate.x)+'px';e.style.top=py(candidate.y)+'px';
+   e.style.opacity=placementOK(candidate.x,candidate.y,candidate.ports)?.88:.42;
+   e.innerHTML=svg({k:'city',a:candidate.a},candidate.rot);board.appendChild(e);
+ }
+
+ $('rot').classList.toggle('show',!!candidate);
+ $('backToDice').style.display=(candidate?.movingDieId!=null)?'block':'none';
+
+ // Während ein Würfel gerade aufgenommen/verschoben wird, muss diese
+ // Entscheidung zuerst abgeschlossen oder abgebrochen werden.
+ $('rollBtn').disabled=!!candidate||S.over||S.roll>=3||!S.dice.some(d=>d.state==='free');
+ $('scoreBtn').disabled=!!candidate||S.over||!S.roll;
+ $('bonusBtn').disabled=!!candidate||S.over||keptKnights()<3;
+ $('bonusBtn').textContent=`Ritter nutzen (${keptKnights()}/3)`;
+ $('cancel').disabled=S.selected===null;
+ $('rollBtn').textContent=!S.roll?'🎲 Würfeln':S.roll<3?'🎲 Noch einmal':'3 Würfe';
+}
+
+function say(t){$('msg').textContent=t}
+function stateMsg(){
+ const city=S.dice.filter(d=>d.state==='free'&&d.face?.k==='city').length;
+ const knight=S.dice.filter(d=>d.state==='free'&&d.face?.k==='knight').length;
+ const kept=keptKnights();
+ const cat=S.dice.filter(d=>d.state==='cat').length;
+ say(`${city} freie Stadt · ${knight} freie Ritter · ${kept} festgehaltene Ritter · ${cat} Katapult. Nur freie Würfel werden erneut gewürfelt.`);
+}
+
+$('board').onclick=boardTap;
+$('left').onclick=()=>turnCandidate(-1);
+$('right').onclick=()=>turnCandidate(1);
+$('put').onclick=putCandidate;
+$('backToDice').onclick=returnToDice;
+$('rollBtn').onclick=doRoll;
+$('scoreBtn').onclick=scoreTurn;
+$('bonusBtn').onclick=useKnight;
+$('cancel').onclick=()=>{
+ S.selected=null;
+ candidate=null;
+ render();
+ stateMsg();
+};
+const restart=()=>{if(confirm('Neues Spiel starten?'))location.reload()};
+$('newBtn').onclick=restart;
+$('topNewBtn').onclick=restart;
+window.onresize=render;
+</script>
+</body>
+</html>
